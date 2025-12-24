@@ -1,0 +1,724 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Тест (МКТ/Термодинамика/Твёрдые тела) — 10 вопросов</title>
+
+  <!-- TailwindCSS v3 CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- React 18 CDN -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+
+  <!-- Babel (JSX in one file) -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <style>
+    html, body { background:#070b12; }
+    * { -webkit-tap-highlight-color: transparent; }
+    /* Плавный ввод без "прыжков": стабильные высоты, без авто-скролла/перефокуса */
+    input, select, button, textarea { outline: none; }
+    ::-webkit-scrollbar { width: 10px; height: 10px; }
+    ::-webkit-scrollbar-thumb { background: rgba(148,163,184,.22); border-radius: 999px; }
+    ::selection { background: rgba(34,211,238,.25); }
+
+    .glass {
+      background: rgba(15,23,42,.55);
+      border: 1px solid rgba(148,163,184,.18);
+      box-shadow: 0 0 0.8rem rgba(34,211,238,.12), 0 0 2.0rem rgba(34,211,238,.06);
+      backdrop-filter: blur(10px);
+    }
+    .ring-neon:focus {
+      box-shadow: 0 0 0 3px rgba(34,211,238,.25);
+      border-color: rgba(34,211,238,.55) !important;
+    }
+    .soft {
+      transition: transform .12s ease, box-shadow .12s ease, border-color .12s ease, background .12s ease;
+    }
+    .soft:hover { transform: translateY(-1px); }
+    .badge {
+      border: 1px solid rgba(148,163,184,.18);
+      background: rgba(2,6,23,.55);
+    }
+  </style>
+
+  <script>
+    // Tailwind config (не обязателен, но удобно)
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ["ui-sans-serif","system-ui","Segoe UI","Roboto","Arial"] }
+        }
+      }
+    }
+  </script>
+</head>
+
+<body class="text-slate-100 font-sans">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const {useEffect, useMemo, useRef, useState} = React;
+
+    // ============================
+    // НАСТРОЙКА: вставьте URL вашего Web App (Google Apps Script)
+    // ============================
+    const GAS_WEBAPP_URL = "PASTE_YOUR_GOOGLE_APPS_SCRIPT_WEBAPP_URL_HERE";
+
+    // ============================
+    // Утилиты
+    // ============================
+    function nowISO() { return new Date().toISOString(); }
+
+    function uid(len = 12) {
+      const chars = "abcdefghijklmnopqrstuvwxyz0123456789";
+      let s = "";
+      for (let i=0;i<len;i++) s += chars[Math.floor(Math.random()*chars.length)];
+      return s + "-" + Date.now().toString(36);
+    }
+
+    function clamp(n, a, b){ return Math.max(a, Math.min(b, n)); }
+
+    function safeJson(obj){
+      try { return JSON.stringify(obj); } catch(e){ return "{}"; }
+    }
+
+    async function sendAttempt(payload){
+      // Не блокируем UI и не показываем ошибок пользователю.
+      // Если GAS_URL не задан — просто пропускаем.
+      if (!GAS_WEBAPP_URL || GAS_WEBAPP_URL.includes("PASTE_YOUR")) return;
+
+      try{
+        await fetch(GAS_WEBAPP_URL, {
+          method: "POST",
+          headers: {"Content-Type":"application/json"},
+          body: JSON.stringify(payload),
+          mode: "cors",
+        });
+      }catch(e){
+        // молча
+      }
+    }
+
+    // ============================
+    // ВОПРОСЫ (2 варианта)
+    // 7 тестовых + 3 расчётных (целое число)
+    // Формулы НЕ показываем, используются только для ответов.
+    // ============================
+    const QUESTION_SETS = {
+      "1": [
+        // 7 теоретических
+        {
+          id:"V1_Q1", type:"mcq", topic:"Основные положения МКТ",
+          text:"Какое утверждение относится к основным положениям молекулярно-кинетической теории?",
+          options:[
+            "Вещество состоит из частиц, находящихся в непрерывном хаотическом движении",
+            "Температура измеряется только в градусах Цельсия",
+            "Давление газа не зависит от движения молекул",
+            "В твёрдых телах молекулы неподвижны"
+          ],
+          answerIndex:0
+        },
+        {
+          id:"V1_Q2", type:"mcq", topic:"Термодинамические параметры",
+          text:"Какая величина является термодинамическим параметром состояния газа?",
+          options:["Сила трения","Температура","Ускорение","Импульс"],
+          answerIndex:1
+        },
+        {
+          id:"V1_Q3", type:"mcq", topic:"Кристаллические и некристаллические вещества",
+          text:"Какое свойство характерно для кристаллических тел (в отличие от аморфных)?",
+          options:[
+            "Отсутствует определённая температура плавления",
+            "Есть дальний порядок в расположении частиц (кристаллическая решётка)",
+            "Всегда изотропны",
+            "Не обладают упругостью"
+          ],
+          answerIndex:1
+        },
+        {
+          id:"V1_Q4", type:"mcq", topic:"Уравнение состояния идеального газа",
+          text:"Какое уравнение является уравнением состояния идеального газа?",
+          options:["pV = nRT","F = ma","Q = cmΔT","A = Fs"],
+          answerIndex:0
+        },
+        {
+          id:"V1_Q5", type:"mcq", topic:"Изопроцессы",
+          text:"При каком процессе в идеальном газе объём остаётся постоянным?",
+          options:["Изотермический","Изобарный","Изохорный","Адиабатный"],
+          answerIndex:2
+        },
+        {
+          id:"V1_Q6", type:"mcq", topic:"Адиабатный процесс",
+          text:"Какое условие верно для адиабатного процесса?",
+          options:[
+            "Q = 0 (теплообмен отсутствует)",
+            "T = const",
+            "p = const",
+            "V = const"
+          ],
+          answerIndex:0
+        },
+        {
+          id:"V1_Q7", type:"mcq", topic:"Тепловые двигатели",
+          text:"КПД теплового двигателя определяется как…",
+          options:[
+            "Отношение полезной работы к количеству теплоты, полученной от нагревателя",
+            "Отношение количества теплоты холодильнику к полезной работе",
+            "Отношение температуры нагревателя к температуре холодильника",
+            "Разность теплот нагревателя и холодильника"
+          ],
+          answerIndex:0
+        },
+
+        // 3 расчётных (целое число, без единиц)
+        {
+          id:"V1_Q8", type:"num", topic:"Уравнение состояния идеального газа",
+          text:"Идеальный газ: p = 2·10⁵, V = 0,010, T = 300. Найдите количество вещества n (в моль). R = 8,31. Ответ округлите до целого.",
+          // n = pV/(RT) = 2e5*0.01/(8.31*300)=2000/(2493)=0.802 -> 1
+          answer: 1
+        },
+        {
+          id:"V1_Q9", type:"num", topic:"Влажность воздуха, точка росы",
+          text:"При температуре воздуха 20 °C относительная влажность φ = 50%. Давление насыщенного пара при 20 °C примите 2,3 кПа. Найдите парциальное давление водяного пара (в кПа). Округлите до целого.",
+          // p = φ * psat = 0.5*2.3=1.15 -> 1
+          answer: 1
+        },
+        {
+          id:"V1_Q10", type:"num", topic:"Поверхностное натяжение / капиллярность",
+          text:"Для воды σ = 0,072 Н/м. Какова сила поверхностного натяжения, действующая вдоль линии длиной 0,50 м (две поверхности)? Ответ в Ньютонах, округлите до сотых, затем умножьте на 100 и введите целое число.",
+          // F = 2σl = 2*0.072*0.5=0.072 N -> 0.07 (до сотых) => 0.07*100=7
+          // Чтобы ответ был целым: вводим 7
+          answer: 7
+        },
+      ],
+
+      "2": [
+        // 7 теоретических
+        {
+          id:"V2_Q1", type:"mcq", topic:"Основные положения МКТ",
+          text:"Что является причиной диффузии в газах и жидкостях?",
+          options:[
+            "Наличие внешней силы",
+            "Хаотическое тепловое движение частиц",
+            "Отсутствие молекул",
+            "Постоянное давление"
+          ],
+          answerIndex:1
+        },
+        {
+          id:"V2_Q2", type:"mcq", topic:"Термодинамические параметры",
+          text:"Какая тройка величин используется для описания состояния идеального газа (в базовом курсе)?",
+          options:[
+            "m, g, h",
+            "p, V, T",
+            "F, a, t",
+            "I, U, R"
+          ],
+          answerIndex:1
+        },
+        {
+          id:"V2_Q3", type:"mcq", topic:"Аморфные тела",
+          text:"Какое утверждение верно для аморфных тел?",
+          options:[
+            "Имеют кристаллическую решётку",
+            "Обладают анизотропией во всех направлениях",
+            "Не имеют чёткой температуры плавления",
+            "Всегда проводят электрический ток"
+          ],
+          answerIndex:2
+        },
+        {
+          id:"V2_Q4", type:"mcq", topic:"Изопроцессы",
+          text:"Изотермический процесс — это процесс при постоянной…",
+          options:["Температуре","Давлении","Объёме","Массе"],
+          answerIndex:0
+        },
+        {
+          id:"V2_Q5", type:"mcq", topic:"Применение законов термодинамики",
+          text:"Первый закон термодинамики для газа в общем виде утверждает, что…",
+          options:[
+            "Теплота идёт только от горячего к холодному",
+            "Внутренняя энергия зависит только от пути процесса",
+            "Сообщённая системе теплота идёт на изменение внутренней энергии и на совершение работы",
+            "КПД двигателя всегда 100%"
+          ],
+          answerIndex:2
+        },
+        {
+          id:"V2_Q6", type:"mcq", topic:"Тепловые двигатели",
+          text:"Какова роль холодильника в тепловом двигателе?",
+          options:[
+            "Увеличивает КПД до 100%",
+            "Получает часть теплоты, чтобы цикл мог повторяться",
+            "Создаёт вакуум внутри цилиндра",
+            "Делает процесс изохорным"
+          ],
+          answerIndex:1
+        },
+        {
+          id:"V2_Q7", type:"mcq", topic:"Механические свойства твёрдых тел",
+          text:"При малых деформациях упругая деформация означает, что…",
+          options:[
+            "Тело не меняет форму",
+            "После снятия нагрузки тело восстанавливает форму",
+            "Деформация всегда необратима",
+            "Напряжение равно нулю"
+          ],
+          answerIndex:1
+        },
+
+        // 3 расчётных
+        {
+          id:"V2_Q8", type:"num", topic:"Уравнение состояния идеального газа",
+          text:"Газ: n = 1, p = 1,0·10⁵, T = 300. Найдите объём V (в м³). R = 8,31. Округлите до тысячных, затем умножьте на 1000 и введите целое число.",
+          // V = nRT/p = 8.31*300/1e5 = 0.02493 -> 0.025 (до тысячных) => *1000 = 25
+          answer: 25
+        },
+        {
+          id:"V2_Q9", type:"num", topic:"Тепловые двигатели (КПД)",
+          text:"Двигатель получил от нагревателя Q₁ = 900 и отдал холодильнику Q₂ = 630. Найдите КПД в процентах. Ответ целым числом.",
+          // η = (Q1-Q2)/Q1 = 270/900=0.3 => 30
+          answer: 30
+        },
+        {
+          id:"V2_Q10", type:"num", topic:"Поверхностное натяжение",
+          text:"Сила поверхностного натяжения для одной поверхности: F = σl. Для воды σ = 0,072, l = 0,25. Найдите F в Ньютонах. Округлите до сотых, затем умножьте на 100 и введите целое число.",
+          // F = 0.072*0.25=0.018 -> 0.02 (до сотых) => 2
+          answer: 2
+        },
+      ]
+    };
+
+    const CLASS_OPTIONS = ["10Б","10Г","10Д"]; // можно изменить под себя
+
+    function formatTime(sec){
+      const s = clamp(sec, 0, 10**9);
+      const mm = String(Math.floor(s/60)).padStart(2,"0");
+      const ss = String(s%60).padStart(2,"0");
+      return `${mm}:${ss}`;
+    }
+
+    // ============================
+    // App
+    // ============================
+    function App(){
+      const [stage, setStage] = useState("start"); // start | quiz | done
+      const [fio, setFio] = useState("");
+      const [className, setClassName] = useState(CLASS_OPTIONS[0]);
+      const [variant, setVariant] = useState("1");
+      const [accepted, setAccepted] = useState(false);
+
+      const [attemptId, setAttemptId] = useState("");
+      const [attemptNo, setAttemptNo] = useState(1);
+
+      const questions = useMemo(() => QUESTION_SETS[variant], [variant]);
+
+      // ответы: { [questionId]: number|string }
+      const [answers, setAnswers] = useState({});
+      const [qIndex, setQIndex] = useState(0);
+      const [secondsLeft, setSecondsLeft] = useState(90);
+      const [endReason, setEndReason] = useState(null);
+
+      const startedAtRef = useRef(null);
+      const finishedRef = useRef(false);
+
+      // Античит: уход с вкладки = завершение попытки
+      useEffect(() => {
+        if (stage !== "quiz") return;
+
+        const onVis = () => {
+          if (document.hidden) {
+            finish("anticheat");
+          }
+        };
+        document.addEventListener("visibilitychange", onVis);
+        return () => document.removeEventListener("visibilitychange", onVis);
+      }, [stage, qIndex, answers]);
+
+      // Таймер на вопрос (90 сек)
+      useEffect(() => {
+        if (stage !== "quiz") return;
+        if (endReason) return;
+
+        const t = setInterval(() => {
+          setSecondsLeft(prev => {
+            if (prev <= 1) return 0;
+            return prev - 1;
+          });
+        }, 1000);
+
+        return () => clearInterval(t);
+      }, [stage, endReason, qIndex]);
+
+      // Когда таймер дошел до 0 — автоматически следующий вопрос / завершение
+      useEffect(() => {
+        if (stage !== "quiz") return;
+        if (endReason) return;
+        if (secondsLeft !== 0) return;
+
+        // переход без подсказок
+        if (qIndex < questions.length - 1) {
+          setQIndex(i => i + 1);
+          setSecondsLeft(90);
+        } else {
+          finish("timeout");
+        }
+      }, [secondsLeft, stage, endReason, qIndex, questions.length]);
+
+      // Подсчет баллов (без показа “прав/неправ” по ходу)
+      const scoring = useMemo(() => {
+        let score = 0;
+        let maxScore = questions.length; // 1 балл за каждый вопрос
+        for (const q of questions) {
+          const a = answers[q.id];
+          if (q.type === "mcq") {
+            if (typeof a === "number" && a === q.answerIndex) score += 1;
+          } else {
+            // num: целое
+            if (a !== undefined && a !== null && String(a).trim() !== "") {
+              const n = parseInt(String(a).trim(), 10);
+              if (!Number.isNaN(n) && n === q.answer) score += 1;
+            }
+          }
+        }
+        return {score, maxScore};
+      }, [answers, questions]);
+
+      function calcAttemptNo(nextFio, nextClass, nextVariant){
+        const key = `attemptCounter::${(nextFio||"").trim().toLowerCase()}::${nextClass}::${nextVariant}`;
+        const prev = parseInt(localStorage.getItem(key) || "0", 10) || 0;
+        const next = prev + 1;
+        localStorage.setItem(key, String(next));
+        return next;
+      }
+
+      function start(){
+        const fioTrim = fio.trim();
+        if (!fioTrim || fioTrim.length < 3) return;
+
+        const newAttemptId = uid(10);
+        const no = calcAttemptNo(fioTrim, className, variant);
+
+        setAttemptId(newAttemptId);
+        setAttemptNo(no);
+        setAnswers({});
+        setQIndex(0);
+        setSecondsLeft(90);
+        setEndReason(null);
+        finishedRef.current = false;
+        startedAtRef.current = Date.now();
+
+        setStage("quiz");
+      }
+
+      function setAnswer(q, value){
+        // Важно для "плавного курсора": не меняем key, не пересоздаем инпуты, храним value как строку
+        setAnswers(prev => ({...prev, [q.id]: value}));
+      }
+
+      async function finish(reason){
+        if (finishedRef.current) return; // чтобы не отправлять 2 раза
+        finishedRef.current = true;
+
+        const payload = {
+          timestamp: nowISO(),
+          attemptId: attemptId || uid(10),
+          attempt: attemptNo || 1,
+          endReason: reason || "finished",
+          fio: fio.trim(),
+          className,
+          variant,
+          score: scoring.score,
+          maxScore: scoring.maxScore,
+          answersJson: safeJson(answers),
+          userAgent: navigator.userAgent
+        };
+
+        setEndReason(reason || "finished");
+        setStage("done");
+
+        // отправка
+        sendAttempt(payload);
+      }
+
+      function next(){
+        if (qIndex < questions.length - 1) {
+          setQIndex(i => i + 1);
+          setSecondsLeft(90);
+        } else {
+          finish("finished");
+        }
+      }
+
+      const q = questions[qIndex];
+
+      return (
+        <div className="min-h-screen">
+          <header className="max-w-4xl mx-auto px-4 pt-8 pb-4">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <div className="text-slate-300 text-sm">Физика • МКТ • Термодинамика • Твёрдые тела</div>
+                <h1 className="text-xl sm:text-2xl font-semibold tracking-tight">
+                  Контрольный тест (10 вопросов)
+                </h1>
+              </div>
+              <div className="hidden sm:flex gap-2">
+                <span className="badge px-3 py-1 rounded-full text-xs text-slate-200">7 тестовых</span>
+                <span className="badge px-3 py-1 rounded-full text-xs text-slate-200">3 расчётных</span>
+                <span className="badge px-3 py-1 rounded-full text-xs text-slate-200">90 сек/вопрос</span>
+              </div>
+            </div>
+          </header>
+
+          <main className="max-w-4xl mx-auto px-4 pb-10">
+            {stage === "start" && (
+              <div className="glass rounded-2xl p-5 sm:p-6">
+                <div className="grid gap-4">
+                  <div className="text-slate-200">
+                    <div className="text-sm text-slate-300 mb-2">Перед началом заполните данные</div>
+
+                    <label className="block text-sm text-slate-200 mb-1">ФИ (Фамилия Имя)</label>
+                    <input
+                      className="ring-neon w-full h-11 px-3 rounded-xl bg-slate-950/40 border border-slate-700/50 text-slate-100 placeholder:text-slate-500"
+                      placeholder=" "
+                      value={fio}
+                      onChange={(e)=>setFio(e.target.value)}
+                      autoComplete="off"
+                      spellCheck={false}
+                    />
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4">
+                      <div>
+                        <label className="block text-sm text-slate-200 mb-1">Класс</label>
+                        <select
+                          className="ring-neon w-full h-11 px-3 rounded-xl bg-slate-950/40 border border-slate-700/50 text-slate-100"
+                          value={className}
+                          onChange={(e)=>setClassName(e.target.value)}
+                        >
+                          {CLASS_OPTIONS.map(c => <option key={c} value={c}>{c}</option>)}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-sm text-slate-200 mb-1">Вариант</label>
+                        <select
+                          className="ring-neon w-full h-11 px-3 rounded-xl bg-slate-950/40 border border-slate-700/50 text-slate-100"
+                          value={variant}
+                          onChange={(e)=>setVariant(e.target.value)}
+                        >
+                          <option value="1">Вариант 1</option>
+                          <option value="2">Вариант 2</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="mt-5 rounded-2xl border border-slate-700/40 bg-slate-950/30 p-4">
+                      <div className="text-sm font-semibold text-slate-100 mb-2">Дисклеймер</div>
+                      <ul className="text-sm text-slate-300 leading-relaxed list-disc pl-5 space-y-1">
+                        <li>На каждый вопрос даётся 90 секунд.</li>
+                        <li>При сворачивании окна или переходе на другую вкладку попытка завершается автоматически.</li>
+                        <li>Подсказки “правильно/неправильно” не отображаются.</li>
+                        <li>Формулы в интерфейсе скрыты и используются только для расчёта ответов.</li>
+                      </ul>
+
+                      <label className="flex items-start gap-3 mt-4 select-none">
+                        <input
+                          type="checkbox"
+                          className="mt-1 accent-cyan-400"
+                          checked={accepted}
+                          onChange={(e)=>setAccepted(e.target.checked)}
+                        />
+                        <span className="text-sm text-slate-200">
+                          Я ознакомился(лась) и согласен(на) с условиями проведения теста
+                        </span>
+                      </label>
+                    </div>
+
+                    <div className="mt-5 flex flex-col sm:flex-row gap-3">
+                      <button
+                        className="soft h-11 px-5 rounded-xl bg-cyan-500/15 border border-cyan-300/25 hover:border-cyan-300/50 text-cyan-100 disabled:opacity-40 disabled:cursor-not-allowed"
+                        disabled={!accepted || fio.trim().length < 3}
+                        onClick={start}
+                      >
+                        Начать тест
+                      </button>
+
+                      <div className="text-xs text-slate-400 sm:ml-auto flex items-center">
+                        Совет: заранее проверьте интернет (если включена отправка результатов).
+                      </div>
+                    </div>
+
+                    <div className="mt-3 text-xs text-slate-500">
+                      Чтобы включить отправку результатов, вставьте URL Web App в переменную <code className="text-slate-300">GAS_WEBAPP_URL</code> внутри файла.
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {stage === "quiz" && (
+              <div className="glass rounded-2xl p-5 sm:p-6">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="badge px-3 py-1 rounded-full text-xs text-slate-200">ФИ: {fio.trim()}</span>
+                    <span className="badge px-3 py-1 rounded-full text-xs text-slate-200">Класс: {className}</span>
+                    <span className="badge px-3 py-1 rounded-full text-xs text-slate-200">Вариант: {variant}</span>
+                    <span className="badge px-3 py-1 rounded-full text-xs text-slate-200">Попытка: {attemptNo}</span>
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                    <div className="text-sm text-slate-300">Время на вопрос:</div>
+                    <div className="font-mono text-lg text-cyan-200">{formatTime(secondsLeft)}</div>
+                  </div>
+                </div>
+
+                <div className="mt-5 border-t border-slate-700/40 pt-5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <div className="text-xs text-slate-400 mb-1">
+                        Вопрос {qIndex + 1} из {questions.length} • {q.topic}
+                      </div>
+                      <div className="text-base sm:text-lg text-slate-100 leading-snug">
+                        {q.text}
+                      </div>
+                    </div>
+
+                    <div className="shrink-0 text-right">
+                      <div className="text-xs text-slate-400">Тип</div>
+                      <div className="text-sm text-slate-200">
+                        {q.type === "mcq" ? "Тест" : "Численный"}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="mt-4">
+                    {q.type === "mcq" ? (
+                      <div className="grid gap-2">
+                        {q.options.map((opt, idx) => {
+                          const checked = answers[q.id] === idx;
+                          return (
+                            <label
+                              key={q.id + "_opt_" + idx}
+                              className={
+                                "soft flex items-start gap-3 rounded-xl border px-3 py-3 cursor-pointer " +
+                                (checked
+                                  ? "border-cyan-300/45 bg-cyan-500/10"
+                                  : "border-slate-700/45 bg-slate-950/25 hover:border-slate-500/45")
+                              }
+                            >
+                              <input
+                                type="radio"
+                                name={q.id}
+                                checked={checked}
+                                onChange={() => setAnswer(q, idx)}
+                                className="mt-1 accent-cyan-400"
+                              />
+                              <span className="text-sm sm:text-base text-slate-200 leading-snug">{opt}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div className="max-w-md">
+                        <label className="block text-sm text-slate-200 mb-1">Введите целое число (без единиц)</label>
+                        <input
+                          className="ring-neon w-full h-11 px-3 rounded-xl bg-slate-950/40 border border-slate-700/50 text-slate-100 placeholder:text-slate-500 font-mono"
+                          value={answers[q.id] ?? ""}
+                          onChange={(e)=>{
+                            // оставляем как строку — курсор не прыгает
+                            // разрешим минус и цифры
+                            const v = e.target.value;
+                            if (/^-?\d*$/.test(v)) setAnswer(q, v);
+                          }}
+                          inputMode="numeric"
+                          placeholder="Например: 25"
+                          autoComplete="off"
+                          spellCheck={false}
+                        />
+                        <div className="text-xs text-slate-500 mt-2">
+                          Важно: только целое число. Ответы округляйте согласно условию.
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="mt-6 flex items-center justify-between gap-3">
+                    <div className="text-xs text-slate-500">
+                      Назад отсутствует по условиям теста.
+                    </div>
+
+                    <button
+                      className="soft h-11 px-5 rounded-xl bg-cyan-500/15 border border-cyan-300/25 hover:border-cyan-300/50 text-cyan-100"
+                      onClick={next}
+                    >
+                      {qIndex < questions.length - 1 ? "Следующий вопрос" : "Завершить"}
+                    </button>
+                  </div>
+
+                  <div className="mt-3 text-[11px] text-slate-600">
+                    Античит активен: при смене вкладки попытка завершится автоматически.
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {stage === "done" && (
+              <div className="glass rounded-2xl p-5 sm:p-6">
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <div className="text-sm text-slate-300 mb-1">Результаты</div>
+                    <h2 className="text-xl font-semibold">Попытка завершена</h2>
+                    <div className="text-sm text-slate-400 mt-2">
+                      Причина завершения: <span className="text-slate-200">{endReason}</span>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-xs text-slate-400">Баллы</div>
+                    <div className="text-3xl font-semibold text-cyan-200">
+                      {scoring.score} / {scoring.maxScore}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="rounded-2xl border border-slate-700/40 bg-slate-950/25 p-4">
+                    <div className="text-xs text-slate-400">ФИ</div>
+                    <div className="text-slate-100">{fio.trim()}</div>
+                    <div className="mt-3 text-xs text-slate-400">Класс</div>
+                    <div className="text-slate-100">{className}</div>
+                    <div className="mt-3 text-xs text-slate-400">Вариант</div>
+                    <div className="text-slate-100">{variant}</div>
+                    <div className="mt-3 text-xs text-slate-400">Попытка</div>
+                    <div className="text-slate-100">{attemptNo}</div>
+                  </div>
+
+                  <div className="rounded-2xl border border-slate-700/40 bg-slate-950/25 p-4">
+                    <div className="text-sm text-slate-200 font-semibold mb-2">Что дальше</div>
+                    <ul className="text-sm text-slate-300 leading-relaxed list-disc pl-5 space-y-1">
+                      <li>Если подключён Google Apps Script — результат отправлен автоматически.</li>
+                      <li>Если результат не сохранился — проверьте URL Web App и доступ (Deploy → Web app).</li>
+                      <li>Для новой попытки перезагрузите страницу.</li>
+                    </ul>
+                    <div className="mt-4 text-xs text-slate-500">
+                      Кнопка “Назад” и повтор внутри теста отключены по вашим требованиям.
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <footer className="mt-6 text-xs text-slate-600">
+              Темы: МКТ • параметры p,V,T • кристаллич./аморфн. • идеальный газ • изопроцессы • адиабата • 1 закон • тепловые двигатели • влажность/точка росы • поверхностное натяжение/капиллярность • мех. свойства твёрдых тел
+            </footer>
+          </main>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>
